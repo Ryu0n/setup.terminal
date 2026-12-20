@@ -13,7 +13,7 @@
 
 ## 사전 준비
 
-처음 한 번만 하면 된다. 2번과 3번이 빠지면 `[1/7]` 단계에서 바로 실패한다.
+처음 한 번만 하면 된다. 명령은 모두 내 PC 에서 실행한다. 2번과 3번이 빠지면 `[1/7]` 단계에서 바로 실패한다.
 
 ### 1. cluster.env 만들기
 
@@ -65,16 +65,23 @@ done
 
 ### 3. 비밀번호 없는 sudo 설정하기
 
-스크립트는 노드에서 root 로 실행된다. 접속 계정이 root 가 아니면 `sudo -n` 을 쓰므로 비밀번호 없는 sudo 가 필요하다.
-각 노드에 접속해 다음을 실행하고 한 줄을 추가한다.
+`setup-k3s-cluster.sh` 는 내 PC 에서 일반 사용자로 실행한다. root 로 실행하거나 `sudo` 를 붙일 필요가 없다.
+
+root 권한이 필요한 곳은 노드 쪽이다. `send-command.sh` 가 접속 계정으로 노드에 들어간 뒤 `sudo -n` 으로 권한을 올려 스크립트를 실행한다.
+이때 비밀번호를 입력해 줄 사람이 없으므로 **접속 계정이 비밀번호 없이 sudo 를 쓸 수 있어야 한다.** (root 로 접속한다면 이 단계는 필요 없다)
+
+내 PC 에서 다음을 실행한다. 노드마다 sudo 비밀번호를 한 번씩 묻는다.
 
 ```bash
-sudo visudo -f /etc/sudoers.d/90-nopasswd
+for n in berry-0 berry-1 berry-2 berry-3; do
+  ssh -t "$n" 'echo "$(id -un) ALL=(ALL) NOPASSWD:ALL" > /tmp/90-nopasswd \
+    && sudo visudo -cf /tmp/90-nopasswd \
+    && sudo install -m 0440 -o root -g root /tmp/90-nopasswd /etc/sudoers.d/90-nopasswd; rm -f /tmp/90-nopasswd'
+done
 ```
 
-```
-<접속 계정> ALL=(ALL) NOPASSWD:ALL
-```
+각 노드의 `/etc/sudoers.d/90-nopasswd` 에 `<접속 계정> ALL=(ALL) NOPASSWD:ALL` 한 줄을 넣는 명령이다. 문법 검사(`visudo -c`)를 통과했을 때만 설치한다.
+노드에 직접 접속해서 하려면 `sudo visudo -f /etc/sudoers.d/90-nopasswd` 로 같은 줄을 추가해도 된다.
 
 `ok` 가 나오면 된다.
 
